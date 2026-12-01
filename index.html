@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor Inteligente de Ergonomía - SENATI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ebe9e3; --card: #f8f6f1; --line: #d9d5cb; --ink: #1d1b18; --muted: #7b766c;
+    --verde: #2f9e5b; --ambar: #e8a33d; --rojo: #d64545; --dark: #1b1a18;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Manrope", "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--bg); min-height: 100vh; padding: 28px 20px 36px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  .eyebrow { font: 400 11px "JetBrains Mono", monospace; color: var(--muted); }
+  header { display: flex; justify-content: space-between; align-items: flex-end; margin: 6px 0 22px; gap: 12px; }
+  h1 { font-size: clamp(30px, 5.5vw, 50px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
+  h1 span { font-weight: 300; color: var(--muted); }
+  .mini { display: flex; gap: 5px; background: var(--dark); padding: 8px 10px; border-radius: 999px; }
+  .mini i { width: 10px; height: 10px; border-radius: 50%; }
+  .mini i:nth-child(1) { background: var(--rojo); } .mini i:nth-child(2) { background: var(--ambar); } .mini i:nth-child(3) { background: var(--verde); }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  .cam-top { display: flex; justify-content: space-between; font: 400 11px "JetBrains Mono", monospace; color: var(--muted); margin-bottom: 10px; }
+  .dot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rojo); margin-right: 6px; }
+  .dot.on::before { animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .frame { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #3b3a37; }
+  .frame canvas { width: 100%; height: 100%; display: block; }
+  .ph { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 28px; color: #bdb8ad; font-size: 14px; }
+  .c { position: absolute; width: 24px; height: 24px; border: 3px solid var(--ambar); pointer-events: none; }
+  .tl { top: 12px; left: 12px; border-right: 0; border-bottom: 0; } .tr { top: 12px; right: 12px; border-left: 0; border-bottom: 0; }
+  .bl { bottom: 12px; left: 12px; border-right: 0; border-top: 0; } .br { bottom: 12px; right: 12px; border-left: 0; border-top: 0; }
+  #btn { width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: 12px; font: 700 15px "Manrope", sans-serif; background: var(--ink); color: #fff; cursor: pointer; }
+  #btn:hover:not(:disabled) { background: #3a3732; }
+  #btn:disabled { background: #bdb8ad; cursor: default; }
+  #btn:focus-visible, .sw input:focus-visible + .sl { outline: 3px solid var(--ambar); outline-offset: 2px; }
+  #error { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f9dcd8; border: 1px solid #e3a49d; font-size: 13px; }
+
+  .right { display: grid; gap: 16px; }
+  .estado { display: flex; gap: 18px; align-items: center; }
+  .luz { background: var(--dark); border-radius: 999px; padding: 10px; display: grid; gap: 10px; flex: none; }
+  .luz b { width: 34px; height: 34px; border-radius: 50%; background: #34322e; transition: background .2s, box-shadow .2s; }
+  .luz b.on.r { background: var(--rojo); box-shadow: 0 0 18px var(--rojo); }
+  .luz b.on.a { background: var(--ambar); box-shadow: 0 0 18px var(--ambar); }
+  .luz b.on.v { background: var(--verde); box-shadow: 0 0 18px var(--verde); }
+  .luz b.pend { animation: blink .6s infinite; background: var(--rojo); }
+  .est-txt { flex: 1; min-width: 0; }
+  .est-lbl { font: 400 10px "JetBrains Mono", monospace; color: var(--muted); }
+  #estado { font-size: clamp(22px, 3.6vw, 28px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin: 3px 0 10px; }
+  .meter { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  #tiempo { height: 100%; width: 0; background: var(--rojo); }
+  #hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .prob { margin-bottom: 12px; } .prob:last-child { margin-bottom: 0; }
+  .prob-h { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; margin-bottom: 5px; }
+  .prob-h.top { font-weight: 800; } .prob-h span:last-child { font-family: "JetBrains Mono", monospace; font-size: 12px; }
+  .prob .meter { height: 7px; } .prob .fill { height: 100%; width: 0; background: var(--muted); transition: width .12s linear; }
+
+  .cont { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .num { font-size: 52px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+  .num small { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 8px; display: inline-block; line-height: 1.2; }
+  .sw { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .sw input { position: absolute; opacity: 0; }
+  .sl { width: 42px; height: 24px; border-radius: 999px; background: #bdb8ad; position: relative; transition: background .2s; }
+  .sl::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .sw input:checked + .sl { background: var(--ink); } .sw input:checked + .sl::after { transform: translateX(18px); }
+  .reset { background: none; border: 0; color: var(--muted); font: 400 11px "JetBrains Mono", monospace; cursor: pointer; text-decoration: underline; margin-top: 8px; }
+  footer { text-align: center; margin-top: 24px; font: 400 11px "JetBrains Mono", monospace; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .dot.on::before, .luz b.pend { animation: none; } .fill { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">LAB 08 · TEACHABLE MACHINE POSE</div>
+      <h1>Monitor de Ergonomía <span>ML</span></h1>
+    </div>
+    <div class="mini" aria-hidden="true"><i></i><i></i><i></i></div>
+  </header>
+
+  <main class="grid">
+    <section class="card" aria-label="Cámara">
+      <div class="cam-top"><span class="dot" id="live">POSENET · 17 PUNTOS</span><span id="info">-- · -- ms</span></div>
+      <div class="frame" id="frame">
+        <canvas id="canvas" width="400" height="400"></canvas>
+        <div class="ph" id="ph">Pulsa «Iniciar monitoreo» y permite el acceso a la cámara.</div>
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+      </div>
+      <button id="btn" type="button" onclick="iniciar()">Iniciar monitoreo</button>
+      <div id="error" role="alert"></div>
+    </section>
+
+    <section class="right" aria-live="polite">
+      <div class="card estado">
+        <div class="luz" aria-hidden="true"><b id="lr" class="r"></b><b id="la" class="a"></b><b id="lv" class="v"></b></div>
+        <div class="est-txt">
+          <div class="est-lbl">ESTADO</div>
+          <div id="estado">Esperando inicio…</div>
+          <div class="meter"><div id="tiempo"></div></div>
+          <div id="hint">La alerta se activa tras 3 s seguidos de mala postura.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="est-lbl" style="margin-bottom:12px">PROBABILIDADES</div>
+        <div id="metricas"><div style="font-size:13px;color:var(--muted)">Sin datos todavía.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="cont">
+          <div class="num"><span id="contadorAlertas">0</span><small>alertas de<br>mala postura</small></div>
+          <label class="sw"><input type="checkbox" id="voz" checked><span class="sl"></span>Alerta por voz</label>
+        </div>
+        <button class="reset" type="button" onclick="reiniciar()">Reiniciar contador</button>
+      </div>
+    </section>
+  </main>
+  <footer>Procesado en tu navegador · ningún video sale de tu PC</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+<script>
+  // Carpeta del modelo: debe coincidir con tu carpeta en VS Code
+  const URL_MODELO = "./tm-my-image-model/";
+  const UMBRAL = 0.8;        // confianza mínima para aceptar una clase
+  const SEGUNDOS_ALERTA = 3; // mala postura continua antes de disparar la alerta
+
+  let model, webcam, ctx, maxPredictions;
+  let alertas = 0, enAlerta = false, inicioMala = null;
+  const $ = id => document.getElementById(id);
+
+  async function iniciar() {
+    const btn = $("btn"), err = $("error");
+    err.style.display = "none";
+    btn.disabled = true; btn.textContent = "Cargando modelo…";
+    $("estado").textContent = "Cargando modelo…";
+    try {
+      // 1. Cargar el modelo de posturas
+      model = await tmPose.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
+      maxPredictions = model.getTotalClasses();
+
+      // 2. Cámara (400x400, espejo activado)
+      const size = 400;
+      webcam = new tmPose.Webcam(size, size, true);
+      await webcam.setup();
+      await webcam.play();
+
+      // 3. Canvas para video + esqueleto
+      const canvas = $("canvas");
+      canvas.width = size; canvas.height = size;
+      ctx = canvas.getContext("2d");
+      $("ph").style.display = "none";
+
+      // 4. Barras de probabilidad
+      const labels = model.getClassLabels();
+      $("metricas").innerHTML = labels.map((n, i) =>
+        `<div class="prob"><div class="prob-h" id="ph${i}"><span>${n}</span><span id="pv${i}">0.0%</span></div>
+         <div class="meter"><div class="fill" id="pf${i}"></div></div></div>`).join("");
+
+      $("live").classList.add("on");
+      btn.textContent = "Monitoreo activo";
+      window.requestAnimationFrame(loop);
+    } catch (e) {
+      console.error(e);
+      btn.disabled = false; btn.textContent = "Reintentar";
+      $("estado").textContent = "No se pudo iniciar";
+      err.style.display = "block";
+      err.textContent = "Revisa que la carpeta del modelo se llame 'my_pose_model', que abras la página con Live Server y que hayas permitido la cámara.";
+    }
+  }
+
+  async function loop() {
+    webcam.update();
+    const t0 = performance.now();
+    await predecir();
+    $("info").textContent = `${tf.getBackend()} · ${Math.round(performance.now() - t0)} ms`;
+    window.requestAnimationFrame(loop);
+  }
+
+  async function predecir() {
+    const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+    const preds = await model.predict(posenetOutput);
+
+    let mejor = preds[0];
+    preds.forEach(p => { if (p.probability > mejor.probability) mejor = p; });
+    preds.forEach((p, i) => {
+      const pct = p.probability * 100;
+      $("pf" + i).style.width = pct + "%";
+      $("pf" + i).style.background = p === mejor ? "var(--ambar)" : "var(--muted)";
+      $("pv" + i).textContent = pct.toFixed(1) + "%";
+      $("ph" + i).classList.toggle("top", p === mejor);
+    });
+
+    actualizarSemaforo(mejor);
+    dibujar(pose);
+  }
+
+  function luces(r, a, v, pend) {
+    $("lr").className = "r" + (r ? " on" : "") + (pend ? " pend" : "");
+    $("la").className = "a" + (a ? " on" : "");
+    $("lv").className = "v" + (v ? " on" : "");
+  }
+
+  function actualizarSemaforo(mejor) {
+    const nombre = mejor.className.toLowerCase();
+    const seguro = mejor.probability >= UMBRAL;
+    const estado = $("estado"), barra = $("tiempo");
+
+    if (nombre.includes("mala") && seguro) {
+      if (inicioMala === null) inicioMala = performance.now();
+      const seg = (performance.now() - inicioMala) / 1000;
+      if (seg >= SEGUNDOS_ALERTA) {
+        estado.textContent = "¡Alerta! Corrige tu postura";
+        barra.style.width = "100%";
+        luces(true, false, false, false);
+        if (!enAlerta) {
+          enAlerta = true;
+          alertas++;
+          $("contadorAlertas").textContent = alertas;
+          hablar("Corrige tu postura");
+        }
+      } else {
+        estado.textContent = "Mala postura detectada…";
+        barra.style.width = (seg / SEGUNDOS_ALERTA * 100) + "%";
+        luces(false, false, false, true);
+      }
+      return;
+    }
+
+    // Cualquier otro estado reinicia el temporizador
+    inicioMala = null; enAlerta = false; barra.style.width = "0";
+    if (nombre.includes("correcta") && seguro) {
+      estado.textContent = "Postura correcta";
+      luces(false, false, true, false);
+    } else {
+      estado.textContent = "Ausente / en pausa";
+      luces(false, true, false, false);
+    }
+  }
+
+  function hablar(texto) {
+    if (!$("voz").checked || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = "es-ES";
+    speechSynthesis.speak(u);
+  }
+
+  function reiniciar() { alertas = 0; $("contadorAlertas").textContent = 0; }
+
+  function dibujar(pose) {
+    ctx.drawImage(webcam.canvas, 0, 0);
+    if (pose) {
+      const minConfianza = 0.5;
+      tmPose.drawKeypoints(pose.keypoints, minConfianza, ctx);
+      tmPose.drawSkeleton(pose.keypoints, minConfianza, ctx);
+    }
+  }
+</script>
+</body>
+</html>
