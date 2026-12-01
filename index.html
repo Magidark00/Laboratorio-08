@@ -79,7 +79,7 @@
 <div class="wrap">
   <header>
     <div>
-      <div class="eyebrow">LAB 08 · TEACHABLE MACHINE POSE</div>
+      <div class="eyebrow">LAB 08 · TEACHABLE MACHINE</div>
       <h1>Monitor de Ergonomía <span>ML</span></h1>
     </div>
     <div class="mini" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -87,7 +87,7 @@
 
   <main class="grid">
     <section class="card" aria-label="Cámara">
-      <div class="cam-top"><span class="dot" id="live">POSENET · 17 PUNTOS</span><span id="info">-- · -- ms</span></div>
+      <div class="cam-top"><span class="dot" id="live">MODELO DE IMÁGENES</span><span id="info">-- · -- ms</span></div>
       <div class="frame" id="frame">
         <canvas id="canvas" width="400" height="400"></canvas>
         <div class="ph" id="ph">Pulsa «Iniciar monitoreo» y permite el acceso a la cámara.</div>
@@ -125,10 +125,10 @@
   <footer>Procesado en tu navegador · ningún video sale de tu PC</footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 <script>
-  // Carpeta del modelo: debe coincidir con tu carpeta en VS Code
+  // Carpeta del modelo (modelo de imágenes de Teachable Machine): debe coincidir con tu carpeta en VS Code
   const URL_MODELO = "./tm-my-image-model/";
   const UMBRAL = 0.8;        // confianza mínima para aceptar una clase
   const SEGUNDOS_ALERTA = 3; // mala postura continua antes de disparar la alerta
@@ -143,17 +143,17 @@
     btn.disabled = true; btn.textContent = "Cargando modelo…";
     $("estado").textContent = "Cargando modelo…";
     try {
-      // 1. Cargar el modelo de posturas
-      model = await tmPose.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
+      // 1. Cargar el modelo exportado
+      model = await tmImage.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
       maxPredictions = model.getTotalClasses();
 
       // 2. Cámara (400x400, espejo activado)
       const size = 400;
-      webcam = new tmPose.Webcam(size, size, true);
+      webcam = new tmImage.Webcam(size, size, true);
       await webcam.setup();
       await webcam.play();
 
-      // 3. Canvas para video + esqueleto
+      // 3. Canvas para el video
       const canvas = $("canvas");
       canvas.width = size; canvas.height = size;
       ctx = canvas.getContext("2d");
@@ -173,21 +173,27 @@
       btn.disabled = false; btn.textContent = "Reintentar";
       $("estado").textContent = "No se pudo iniciar";
       err.style.display = "block";
-      err.textContent = "Revisa que la carpeta del modelo se llame 'my_pose_model', que abras la página con Live Server y que hayas permitido la cámara.";
+      err.textContent = "No se pudo iniciar (" + e.message + "). Revisa que la carpeta se llame 'tm-my-image-model', que uses Live Server y que hayas permitido la cámara.";
     }
   }
 
   async function loop() {
-    webcam.update();
-    const t0 = performance.now();
-    await predecir();
-    $("info").textContent = `${tf.getBackend()} · ${Math.round(performance.now() - t0)} ms`;
-    window.requestAnimationFrame(loop);
+    try {
+      webcam.update();
+      const t0 = performance.now();
+      await predecir();
+      $("info").textContent = `${tf.getBackend()} · ${Math.round(performance.now() - t0)} ms`;
+      window.requestAnimationFrame(loop);
+    } catch (e) {
+      console.error(e);
+      $("estado").textContent = "Error al predecir";
+      $("error").style.display = "block";
+      $("error").textContent = "Falló la predicción: " + e.message;
+    }
   }
 
   async function predecir() {
-    const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
-    const preds = await model.predict(posenetOutput);
+    const preds = await model.predict(webcam.canvas);
 
     let mejor = preds[0];
     preds.forEach(p => { if (p.probability > mejor.probability) mejor = p; });
@@ -200,7 +206,7 @@
     });
 
     actualizarSemaforo(mejor);
-    dibujar(pose);
+    dibujar();
   }
 
   function luces(r, a, v, pend) {
@@ -256,13 +262,8 @@
 
   function reiniciar() { alertas = 0; $("contadorAlertas").textContent = 0; }
 
-  function dibujar(pose) {
+  function dibujar() {
     ctx.drawImage(webcam.canvas, 0, 0);
-    if (pose) {
-      const minConfianza = 0.5;
-      tmPose.drawKeypoints(pose.keypoints, minConfianza, ctx);
-      tmPose.drawSkeleton(pose.keypoints, minConfianza, ctx);
-    }
   }
 </script>
 </body>
